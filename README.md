@@ -51,7 +51,8 @@ The method stays a method. **Delete `metro.config.js` again before the first two
 
 ## 3. iOS simulator (Release)
 
-Generate the native project (on Xcode 27, apply the [Xcode 27 changes](#xcode-27-only) next):
+On Xcode 27, follow one of the [scene setup paths](#xcode-27-only) before building. On earlier Xcode versions, generate the
+native project with:
 
 ```sh
 npx expo prebuild --platform ios
