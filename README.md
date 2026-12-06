@@ -85,9 +85,9 @@ The Xcode script appends `EXTRA_PACKAGER_ARGS` after its `--minify false`, so `-
 ### Xcode 27 only
 
 Apps built with the iOS 27 SDK need UIKit scene support to launch on iOS 27 ("UIScene life cycle is required"). This is
-unrelated to the bug. On Expo 57.0.34, the [supported setup](https://github.com/expo/expo/issues/46664) is to run
-`npx expo install expo-build-properties`, add the plugin entry
-`["expo-build-properties", {"ios": {"enableSceneSupport": true}}]` to `app.json`, and run
+unrelated to the bug. On Expo 57.0.34, the [supported setup](https://github.com/expo/expo/issues/46664#issuecomment-5683396867) is to run
+`npx expo install expo-build-properties`, which adds `"expo-build-properties"` to `plugins` in `app.json`. Replace that
+entry with `["expo-build-properties", {"ios": {"enableSceneSupport": true}}]`, then run
 `npx expo prebuild --platform ios`.
 
 The three simulator results above used the manual setup below instead. To reproduce that setup, run
