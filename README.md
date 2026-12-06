@@ -12,7 +12,7 @@ export const api = {
 };
 ```
 
-When the bundle is minified, Terser (`compress.arrows`, on by default) rewrites the method as
+With the default minifier in this repro, Terser (`compress.arrows`, on by default) rewrites the method as
 `load:async(n,u=!1)=>t(n,u)`. That is an async arrow with non-simple parameters, a shape Hermes `250829098.0.17`
 miscompiles ([meta/hermes#1761](https://github.com/meta/hermes/issues/1761)). The workaround in
 `babel-preset-expo` (`fix-hermes-v1-async-arrow-non-simple-params`, [expo/expo#45601](https://github.com/expo/expo/pull/45601))
@@ -49,7 +49,7 @@ grep -o 'async load([^)]*){[^}]*}' dist-arrows-false/_expo/static/js/ios/*.js
 
 The method stays a method. **Delete `metro.config.js` again before the first two builds in step 3.**
 
-## 3. On device (iOS simulator, Release)
+## 3. iOS simulator (Release)
 
 Generate the native project (on Xcode 27, apply the [Xcode 27 changes](#xcode-27-only) next):
 
@@ -57,17 +57,22 @@ Generate the native project (on Xcode 27, apply the [Xcode 27 changes](#xcode-27
 npx expo prebuild --platform ios
 ```
 
-Then build, install and launch each case. This is the same `xcodebuild` Release build that
-`npx expo run:ios --configuration Release` runs:
+Boot an arm64 iOS simulator and enter `ios` once. Use the same simulator UDID for the build, install and launch:
 
 ```sh
 cd ios
+xcrun simctl list devices booted
+SIMULATOR_UDID='<UUID of the booted iOS simulator>'
 xcodebuild -workspace hermesasyncarrowminify.xcworkspace -scheme hermesasyncarrowminify \
-  -configuration Release -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
+  -configuration Release -sdk iphonesimulator -destination "id=$SIMULATOR_UDID" \
   -derivedDataPath build/rel ARCHS=arm64 ONLY_ACTIVE_ARCH=YES build
-xcrun simctl install booted build/rel/Build/Products/Release-iphonesimulator/hermesasyncarrowminify.app
-xcrun simctl launch booted com.anonymous.hermes-async-arrow-minify
+xcrun simctl install "$SIMULATOR_UDID" build/rel/Build/Products/Release-iphonesimulator/hermesasyncarrowminify.app
+xcrun simctl launch --terminate-running-process "$SIMULATOR_UDID" com.anonymous.hermes-async-arrow-minify
 ```
+
+Start with `EXTRA_PACKAGER_ARGS` unset and the step 2 `metro.config.js` removed. For the second row, prefix
+`xcodebuild` with `EXTRA_PACKAGER_ARGS="--minify true"`, then install and launch again. Restore `metro.config.js` in
+the repository root for the third row and repeat the second build, install and launch.
 
 | Build | `api.load() resolved to:` |
 | --- | --- |
@@ -75,14 +80,18 @@ xcrun simctl launch booted com.anonymous.hermes-async-arrow-minify
 | `EXTRA_PACKAGER_ARGS="--minify true" xcodebuild …` | `undefined` |
 | `EXTRA_PACKAGER_ARGS="--minify true" xcodebuild …` with the step 2 `metro.config.js` | `["a","b"]` |
 
-`EXTRA_PACKAGER_ARGS` is appended after the script's `--minify false`, so the last flag wins. Use any booted
-simulator in `-destination`.
+The Xcode script appends `EXTRA_PACKAGER_ARGS` after its `--minify false`, so `--minify true` takes precedence.
 
 ### Xcode 27 only
 
-The SDK 57 blank template doesn't adopt the UIScene life cycle, and apps built with the iOS 27 SDK and run on iOS 27
-fail to launch without it ("UIScene life cycle is required"). This is unrelated to the bug. After
-`npx expo prebuild --platform ios`, apply these changes before building:
+Apps built with the iOS 27 SDK need UIKit scene support to launch on iOS 27 ("UIScene life cycle is required"). This is
+unrelated to the bug. On Expo 57.0.34, the [supported setup](https://github.com/expo/expo/issues/46664) is to run
+`npx expo install expo-build-properties`, add the plugin entry
+`["expo-build-properties", {"ios": {"enableSceneSupport": true}}]` to `app.json`, and run
+`npx expo prebuild --platform ios`.
+
+The three simulator results above used the manual setup below instead. To reproduce that setup, run
+`npx expo prebuild --platform ios` and then apply these edits:
 
 1. In `ios/hermesasyncarrowminify/AppDelegate.swift`, delete the `#if os(iOS) || os(tvOS)` block that creates
    `window` and calls `factory.startReactNative`. Then add this class at file scope (outside `AppDelegate`):
